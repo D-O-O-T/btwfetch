@@ -1,57 +1,197 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 	"github.com/D-O-O-T/btwfetch/internal/modules/cpu"
 	"github.com/D-O-O-T/btwfetch/internal/modules/disks"
 	"github.com/D-O-O-T/btwfetch/internal/modules/display"
+	"github.com/D-O-O-T/btwfetch/internal/modules/gpu"
 	"github.com/D-O-O-T/btwfetch/internal/modules/host"
 	"github.com/D-O-O-T/btwfetch/internal/modules/memory"
-	"github.com/D-O-O-T/btwfetch/internal/modules/os"
+	btwos "github.com/D-O-O-T/btwfetch/internal/modules/os"
 	"github.com/D-O-O-T/btwfetch/internal/modules/shell"
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
 	"github.com/D-O-O-T/btwfetch/internal/modules/swap"
 	"github.com/D-O-O-T/btwfetch/internal/modules/uptime"
 )
 
-func collectFields() []source.Fields {
-	tasks := []func() source.Fields{
-		os.GetOS,
-		host.GetHost,
-		uptime.GetUptime,
-		shell.GetShell,
-		display.GetDisplay,
-		cpu.GetCPU,
-		memory.GetMemory,
-		swap.GetSwap,
+
+type ASCII struct {
+	Path string `json:"path"`
+}
+
+type Config struct {
+	Collectors map[string]bool `json:"collectors"`
+	ASCII ASCII `json:"ascii"`
+}
+
+func loadConfig(path string) (Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, err
+	}
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+type collector func() ([]collect.Field, error)
+
+func single(fn func() (collect.Field, error)) collector {
+	return func() ([]collect.Field, error) {
+		f, err := fn()
+		if err != nil {
+			return nil, err
+		}
+		return []collect.Field{f}, nil
+	}
+}
+
+func registry() map[string]collector {
+	return map[string]collector{
+		"os":      single(btwos.GetOS),
+		"host":    single(host.GetHost),
+		"uptime":  single(uptime.GetUptime),
+		"shell":   single(shell.GetShell),
+		"display": single(display.GetDisplay),
+		"cpu":     single(cpu.GetCPU),
+		"gpu":     gpu.GetGPU,
+		"memory":  single(memory.GetMemory),
+		"swap":    single(swap.GetSwap),
+		"disks":   disks.GetDisks,
+	}
+}
+
+func collectField(cfg Config) ([]collect.Field, error) {
+	const op = "main.collector"
+
+	reg := registry()
+
+	order := []string{
+		"os", "host", "uptime", "shell", "display",
+		"cpu", "gpu", "memory", "swap", "disks",
+	}
+	var tasks []collector
+
+	for _, name := range order {
+		fn, exists := reg[name]
+		if !exists {
+			continue
+		}
+		if enabled, set := cfg.Collectors[name]; set && !enabled {
+			continue
+		}
+		tasks = append(tasks, fn)
 	}
 
-	results := make([]source.Fields, len(tasks))
-	var wg sync.WaitGroup
-	wg.Add(len(tasks))
+	var (
+		wg      sync.WaitGroup
+		errs    = make(chan error, len(tasks))
+		batches = make([][]collect.Field, len(tasks))
+	)
 
 	for i, task := range tasks {
-		go func(i int, task func() source.Fields) {
+		wg.Add(1)
+		go func(i int, t collector) {
 			defer wg.Done()
-			results[i] = task()
+			r, err := t()
+			if err != nil {
+				errs <- err
+				return
+			}
+			batches[i] = r
 		}(i, task)
 	}
 
 	wg.Wait()
-	results = append(results, disks.GetDisks()...)
-	return results
+	close(errs)
+
+	var joined []error
+	for err := range errs {
+		joined = append(joined, err)
+	}
+
+	var results []collect.Field
+	for _, b := range batches {
+		results = append(results, b...)
+	}
+
+
+	return results, errors.Join(joined...)
 }
 
 func main() {
-	fields := collectFields()
-
-	for _, field := range fields {
-		printField(field)
+	cfg, err := loadConfig("config.json") 
+	if err != nil {
+		fmt.Println(err)
 	}
+	fields, err := collectField(cfg)
+	if err != nil {
+		fmt.Println(err)
+	}
+	asciiArt, err := os.ReadFile(cfg.ASCII.Path)
+	if err != nil {
+		fmt.Println(err)
+	}
+
+	fmt.Print(block(string(asciiArt), printField(fields), 4))
 }
 
-func printField(f source.Fields) {
-	fmt.Printf("%s: %s\n", f.Field, f.Value)
+func block(image, info string, gap int) string {
+	leftLines := strings.Split(strings.TrimRight(image, "\n"), "\n")
+	rightLines := strings.Split(strings.TrimLeft(info, "\n"), "\n")
+
+	maxLeftWidth := 0
+	for _, line := range leftLines {
+		if w := utf8.RuneCountInString(line); w > maxLeftWidth {
+			maxLeftWidth = w
+		}
+	}
+
+	totalRows := max(len(leftLines), len(rightLines))
+	spacer := strings.Repeat(" ", gap)
+
+	var out strings.Builder
+	for i := 0; i < totalRows; i++ {
+		var left string
+		if i < len(leftLines) {
+			left = leftLines[i]
+		}
+
+		var right string
+		if i < len(rightLines) {
+			right = rightLines[i]
+		}
+
+		pad := maxLeftWidth - utf8.RuneCountInString(left)
+		if pad < 0 {
+			pad = 0
+		}
+
+		out.WriteString(left)
+		out.WriteString(strings.Repeat(" ", pad))
+		out.WriteString(spacer)
+		out.WriteString(right)
+		out.WriteByte('\n')
+	}
+
+	return out.String()
+}
+
+func printField(lines []collect.Field) string {
+	var s []string
+	for _, line := range lines {
+		s = append(s, fmt.Sprintf("%s: %s\n", line.Name, line.Value))
+	}
+	result := strings.Join(s, "")
+	return result
 }

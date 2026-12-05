@@ -1,17 +1,18 @@
 package host
 
 import (
+	"fmt"
 	"os"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Host"
 
-func GetHost() source.Fields {
+func GetHost() (collect.Field, error) {
 	host, err := os.Hostname()
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
-	return source.Fields{Field: name, Value: host}
+	return collect.Field{Name: name, Value: host}, nil
 }

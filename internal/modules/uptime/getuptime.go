@@ -7,20 +7,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Uptime"
 
-func GetUptime() source.Fields {
+func GetUptime() (collect.Field, error) {
 	b, err := os.ReadFile("/proc/uptime")
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
-	fields := strings.Fields(string(b))
-	sec, err := strconv.ParseFloat(fields[0], 64)
+	line := strings.Fields(string(b))
+	sec, err := strconv.ParseFloat(line[0], 64)
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 	d := time.Duration(sec * float64(time.Second))
 
@@ -44,5 +44,5 @@ func GetUptime() source.Fields {
 		uptime = fmt.Sprintf("%dс", secs)
 	}
 
-	return source.Fields{Field: name, Value: uptime}
+	return collect.Field{Name: name, Value: uptime}, nil
 }

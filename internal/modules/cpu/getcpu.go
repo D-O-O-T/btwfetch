@@ -6,12 +6,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "CPU"
 
-func GetCPU() source.Fields {
+func GetCPU() (collect.Field, error) {
 	f, _ := os.Open("/proc/cpuinfo")
 	defer f.Close()
 	var cpu string
@@ -24,5 +24,5 @@ func GetCPU() source.Fields {
 			break
 		}
 	}
-	return source.Fields{Field: name, Value: cpu}
+	return collect.Field{Name: name, Value: cpu}, nil
 }

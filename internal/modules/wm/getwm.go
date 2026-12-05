@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "WM"
@@ -16,13 +16,13 @@ var (
 	reWMName  = regexp.MustCompile(`_NET_WM_NAME\(UTF8_STRING\) = "(.*)"`)
 )
 
-func GetWM() source.Fields {
+func GetWM() (collect.Field, error) {
 	wmName, err := getWMName()
 	if err != nil {
-		return source.Fields{}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 	wm := getWMVersion(wmName)
-	return source.Fields{Field: name, Value: wm}
+	return collect.Field{Name: name, Value: wm}, nil
 }
 
 func getWMName() (string, error) {

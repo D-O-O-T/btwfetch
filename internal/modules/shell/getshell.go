@@ -7,24 +7,24 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Shell"
 
-func GetShell() source.Fields {
+func GetShell() (collect.Field, error) {
 	shellName, shellVersion, err := getShellInfo()
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 	shell := fmt.Sprintf("%s %s", shellName, shellVersion)
-	return source.Fields{Field: name, Value: shell}
+	return collect.Field{Name: name, Value: shell}, nil
 }
 
 func getShellInfo() (name, version string, err error) {
 	shellPath := os.Getenv("SHELL")
 	if shellPath == "" {
-		return "", "", fmt.Errorf("не удалось определить путь к оболочке: %w", err)
+		return "", "", fmt.Errorf("unable to determine shell path: %w", err)
 	}
 
 	name = filepath.Base(shellPath)

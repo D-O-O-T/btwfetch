@@ -7,19 +7,19 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Packages"
 
-func GetPackages() source.Fields {
+func GetPackages() (collect.Field, error) {
 	pkgs, mng, err := listPackages()
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 	fk, err := countFlatpak()
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 	var pkg string
 	pkg = fmt.Sprintf("%d (%s)", len(pkgs), mng)
@@ -28,7 +28,7 @@ func GetPackages() source.Fields {
 		pkg = fmt.Sprintf("%d (%s) %d (flatpaks)", len(pkgs), mng, fk)
 	}
 
-	return source.Fields{Field: name, Value: pkg}
+	return collect.Field{Name: name, Value: pkg}, nil
 }
 
 func detectPackageManager() (name string, args []string, err error) {

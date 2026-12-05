@@ -4,15 +4,15 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Kernel"
 
-func GetKernel() source.Fields {
+func GetKernel() (collect.Field, error) {
 	out, err := exec.Command("uname", "-r").Output()
 	if err != nil {
-		return source.Fields{Field: name}
+		return collect.Field{}, err
 	}
-	return source.Fields{Field: name, Value: strings.TrimSpace(string(out))}
+	return collect.Field{Name: name, Value: strings.TrimSpace(string(out))}, nil
 }

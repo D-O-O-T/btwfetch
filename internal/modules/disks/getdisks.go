@@ -8,7 +8,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Disk"
@@ -19,14 +19,14 @@ type job struct {
 	fstype     string
 }
 
-func GetDisks() []source.Fields {
+func GetDisks() ([]collect.Field, error) {
 	f, err := os.Open("/proc/mounts")
 	if err != nil {
 		panic(err)
 	}
 	defer f.Close()
 
-	var disks []source.Fields
+	var disks []collect.Field
 
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(f)
@@ -56,7 +56,7 @@ func GetDisks() []source.Fields {
 		jobs = append(jobs, job{idx: len(jobs), mountpoint: mountpoint, fstype: fstype})
 	}
 
-	results := make([]*source.Fields, len(jobs))
+	results := make([]*collect.Field, len(jobs))
 	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 
@@ -74,8 +74,8 @@ func GetDisks() []source.Fields {
 			bsize := uint64(st.Bsize)
 			total := st.Blocks * bsize
 			free := st.Bavail * bsize
-			results[j.idx] = &source.Fields{
-				Field: name,
+			results[j.idx] = &collect.Field{
+				Name: name,
 				Value: fmt.Sprintf("%-15s %-8s %-10s / %-10s",
 					j.mountpoint, j.fstype, human(free), human(total)),
 			}
@@ -89,7 +89,7 @@ func GetDisks() []source.Fields {
 		}
 	}
 
-	return disks
+	return disks, nil
 }
 
 var skipFS = map[string]bool{

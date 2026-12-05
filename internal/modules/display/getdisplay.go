@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Display"
@@ -27,10 +27,10 @@ type Display struct {
 	RefreshRates []string // все ставки с '*'
 }
 
-func GetDisplay() source.Fields {
+func GetDisplay() (collect.Field, error) {
 	out, err := exec.Command("xrandr", "--current").Output()
 	if err != nil {
-		return source.Fields{}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 
 	var displays []Display
@@ -73,5 +73,5 @@ func GetDisplay() source.Fields {
 		}
 	}
 	display := fmt.Sprintf("%s, %s", displayName, displayRefr)
-	return source.Fields{Field: name, Value: display}
+	return collect.Field{Name: name, Value: display}, nil
 }

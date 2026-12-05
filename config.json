@@ -1,0 +1,17 @@
+{
+  "collectors": {
+    "os": true,
+    "host": true,
+    "uptime": true,
+    "shell": false,
+    "display": true,
+    "cpu": true,
+    "gpu": true,
+    "memory": true,
+    "swap": false,
+    "disks": true
+  },
+  "ascii": {
+    "path": "ascii/cachyos.txt"
+  }
+}

@@ -6,25 +6,25 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "DE"
 
-func GetDE() source.Fields {
+func GetDE() (collect.Field, error) {
 	deName := detectDE()
 	if deName == "" {
-		return source.Fields{Field: name, Value: "DE not found"}
+		return collect.Field{}, nil
 	}
 
 	v, err := deVersion(deName)
 	if err != nil {
-		return source.Fields{Field: name, Value: deName}
+		return collect.Field{}, err
 	}
 
 	de := fmt.Sprintf("%s %s", deName, v)
 
-	return source.Fields{Field: name, Value: de}
+	return collect.Field{Name: name, Value: de}, nil
 }
 
 func detectDE() string {

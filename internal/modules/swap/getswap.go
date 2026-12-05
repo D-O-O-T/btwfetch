@@ -7,23 +7,23 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/D-O-O-T/btwfetch/internal/modules/source"
+	"github.com/D-O-O-T/btwfetch/internal/domain/collect"
 )
 
 const name = "Swap"
 
 const gib = 1024 * 1024 * 1024
 
-func GetSwap() source.Fields {
+func GetSwap() (collect.Field, error) {
 	total, free, err := readSwapInfo()
 	if err != nil {
-		return source.Fields{}
+		return collect.Field{}, fmt.Errorf("%s: %w", name, err)
 	}
 
 	used := total - free
 
 	swap := fmt.Sprintf("%.2f GiB / %.2f GiB", float64(used)/gib, float64(total)/gib)
-	return source.Fields{Field: name, Value: swap}
+	return collect.Field{Name: name, Value: swap}, nil
 }
 
 func readSwapInfo() (total, free uint64, err error) {
