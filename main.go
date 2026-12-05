@@ -143,7 +143,7 @@ func main() {
 		fmt.Println(err)
 	}
 
-	fmt.Print(block(string(asciiArt), printField(fields), 4))
+	fmt.Print(block(string(asciiArt), printField(fields), 2))
 }
 
 func block(image, info string, gap int) string {

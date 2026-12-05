@@ -74,10 +74,11 @@ func GetDisks() ([]collect.Field, error) {
 			bsize := uint64(st.Bsize)
 			total := st.Blocks * bsize
 			free := st.Bavail * bsize
+			used := total - free
 			results[j.idx] = &collect.Field{
 				Name: name,
 				Value: fmt.Sprintf("%-15s %-8s %-10s / %-10s",
-					j.mountpoint, j.fstype, human(free), human(total)),
+					j.mountpoint, j.fstype, human(used), human(total)),
 			}
 		}(j)
 	}
