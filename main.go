@@ -1,8 +1,7 @@
 package main
 
-import (
-	"encoding/json"
-	"errors"
+import ( "encoding/json" 
+	"errors" 
 	"fmt"
 	"os"
 	"strings"
@@ -32,6 +31,11 @@ type Config struct {
 	ASCII ASCII `json:"ascii"`
 }
 
+const (
+	asciiPath = "/mnt/hdd/Dev/go/btwfetch/ascii/default/"
+	configPath = "/mnt/hdd/Dev/go/btwfetch/config.json"
+)
+
 func loadConfig(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -46,7 +50,7 @@ func loadConfig(path string) (Config, error) {
 
 type collector func() ([]collect.Field, error)
 
-func single(fn func() (collect.Field, error)) collector {
+func singleCollector(fn func() (collect.Field, error)) collector {
 	return func() ([]collect.Field, error) {
 		f, err := fn()
 		if err != nil {
@@ -56,17 +60,17 @@ func single(fn func() (collect.Field, error)) collector {
 	}
 }
 
-func registry() map[string]collector {
+func registryCollectors() map[string]collector {
 	return map[string]collector{
-		"os":      single(btwos.GetOS),
-		"host":    single(host.GetHost),
-		"uptime":  single(uptime.GetUptime),
-		"shell":   single(shell.GetShell),
-		"display": single(display.GetDisplay),
-		"cpu":     single(cpu.GetCPU),
+		"os":      singleCollector(btwos.GetOS),
+		"host":    singleCollector(host.GetHost),
+		"uptime":  singleCollector(uptime.GetUptime),
+		"shell":   singleCollector(shell.GetShell),
+		"display": singleCollector(display.GetDisplay),
+		"cpu":     singleCollector(cpu.GetCPU),
 		"gpu":     gpu.GetGPU,
-		"memory":  single(memory.GetMemory),
-		"swap":    single(swap.GetSwap),
+		"memory":  singleCollector(memory.GetMemory),
+		"swap":    singleCollector(swap.GetSwap),
 		"disks":   disks.GetDisks,
 	}
 }
@@ -74,7 +78,7 @@ func registry() map[string]collector {
 func collectField(cfg Config) ([]collect.Field, error) {
 	const op = "main.collector"
 
-	reg := registry()
+	reg := registryCollectors()
 
 	order := []string{
 		"os", "host", "uptime", "shell", "display",
@@ -138,10 +142,16 @@ func main() {
 	if err != nil {
 		fmt.Println(err)
 	}
-	asciiArt, err := os.ReadFile(cfg.ASCII.Path)
-	if err != nil {
-		fmt.Println(err)
+	if cfg.ASCII.Path == "" {
+		for _, f := range fields {
+			if f.Name == "OS" {
+				cfg.ASCII.Path = asciiPath + strings.ToLower(f.Value) + ".txt"
+				break
+			}
+		}
 	}
+
+	asciiArt, _ := os.ReadFile(cfg.ASCII.Path)
 
 	fmt.Print(block(string(asciiArt), printField(fields), 2))
 }
