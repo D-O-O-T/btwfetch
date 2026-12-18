@@ -9,7 +9,7 @@
     "gpu": {"active": true, "colors": ["#dbb2bb", "#FFEA00"]},
     "memory": {"active": true, "colors": ["#dbb2bb", "#FFEA00"]},
     "swap": {"active": true, "colors": ["#dbb2bb", "#FFEA00"]},
-    "disks": {"active": false, "colors": ["#dbb2bb", "#FFEA00"]}
+    "disk": {"active": true, "colors": ["#dbb2bb", "#FFEA00"]}
   },
   "ascii": {
     "path": ""

@@ -78,7 +78,7 @@ func registryCollectors() map[string]collector {
 		"gpu":     gpu.GetGPU,
 		"memory":  singleCollector(memory.GetMemory),
 		"swap":    singleCollector(swap.GetSwap),
-		"disks":   disks.GetDisks,
+		"disk":    disks.GetDisks,
 	}
 }
 
@@ -89,7 +89,7 @@ func collectField(cfg Config) ([]collect.Field, error) {
 
 	order := []string{
 		"os", "host", "uptime", "shell", "display",
-		"cpu", "gpu", "memory", "swap", "disks",
+		"cpu", "gpu", "memory", "swap", "disk",
 	}
 	var tasks []collector
 
