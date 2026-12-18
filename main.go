@@ -1,9 +1,12 @@
 package main
 
-import ( "encoding/json" 
-	"errors" 
+import (
+	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -21,29 +24,33 @@ import ( "encoding/json"
 	"github.com/D-O-O-T/btwfetch/internal/modules/uptime"
 )
 
-
 type ASCII struct {
 	Path string `json:"path"`
 }
 
+type Collector struct {
+	Active bool     `json:"active"`
+	Colors []string `json:"colors"`
+}
+
 type Config struct {
-	Collectors map[string]bool `json:"collectors"`
-	ASCII ASCII `json:"ascii"`
+	Collectors map[string]Collector `json:"collectors"`
+	ASCII      ASCII                `json:"ascii"`
 }
 
 const (
-	asciiPath = "/mnt/hdd/Dev/go/btwfetch/ascii/default/"
-	configPath = "/mnt/hdd/Dev/go/btwfetch/config.json"
+	configPath = "$HOME/.config/btwfetch/config.json"
 )
 
 func loadConfig(path string) (Config, error) {
+	const op = "main.loadConfig"
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("%s: %w", op, err)
 	}
 	var cfg Config
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("%s: %w", op, err)
 	}
 	return cfg, nil
 }
@@ -91,7 +98,7 @@ func collectField(cfg Config) ([]collect.Field, error) {
 		if !exists {
 			continue
 		}
-		if enabled, set := cfg.Collectors[name]; set && !enabled {
+		if enabled, set := cfg.Collectors[name]; set && !enabled.Active {
 			continue
 		}
 		tasks = append(tasks, fn)
@@ -121,7 +128,7 @@ func collectField(cfg Config) ([]collect.Field, error) {
 
 	var joined []error
 	for err := range errs {
-		joined = append(joined, err)
+		joined = append(joined, fmt.Errorf("%s: %w", op, err))
 	}
 
 	var results []collect.Field
@@ -129,12 +136,15 @@ func collectField(cfg Config) ([]collect.Field, error) {
 		results = append(results, b...)
 	}
 
-
 	return results, errors.Join(joined...)
 }
 
 func main() {
-	cfg, err := loadConfig("config.json") 
+	cfgPath := flag.String("config", configPath, "Path to config file")
+	asciiImage := flag.String("ascii", "", "Path to ascii file")
+	flag.Parse()
+
+	cfg, err := loadConfig(*cfgPath)
 	if err != nil {
 		fmt.Println(err)
 	}
@@ -142,10 +152,16 @@ func main() {
 	if err != nil {
 		fmt.Println(err)
 	}
+
+	if *asciiImage != "" {
+		cfg.ASCII.Path = *asciiImage
+	}
+
 	if cfg.ASCII.Path == "" {
+		cfg.ASCII.Path = "$HOME/.config/btwfetch/ascii/default"
 		for _, f := range fields {
 			if f.Name == "OS" {
-				cfg.ASCII.Path = asciiPath + strings.ToLower(f.Value) + ".txt"
+				cfg.ASCII.Path = cfg.ASCII.Path + strings.ToLower(f.Value) + ".txt"
 				break
 			}
 		}
@@ -153,11 +169,11 @@ func main() {
 
 	asciiArt, _ := os.ReadFile(cfg.ASCII.Path)
 
-	fmt.Print(block(string(asciiArt), printField(fields), 2))
+	fmt.Print(block(asciiArt, printField(fields, cfg), 2))
 }
 
-func block(image, info string, gap int) string {
-	leftLines := strings.Split(strings.TrimRight(image, "\n"), "\n")
+func block(image []byte, info string, gap int) string {
+	leftLines := strings.Split(strings.TrimRight(string(image), "\n"), "\n")
 	rightLines := strings.Split(strings.TrimLeft(info, "\n"), "\n")
 
 	maxLeftWidth := 0
@@ -197,11 +213,30 @@ func block(image, info string, gap int) string {
 	return out.String()
 }
 
-func printField(lines []collect.Field) string {
+func printField(lines []collect.Field, cfg Config) string {
 	var s []string
 	for _, line := range lines {
-		s = append(s, fmt.Sprintf("%s: %s\n", line.Name, line.Value))
+		for field, color := range cfg.Collectors {
+			var r, g, b []any
+			for _, c := range color.Colors {
+				c = strings.TrimPrefix(c, "#")
+				rgb, _ := strconv.ParseUint(c, 16, 32)
+
+				r = append(r, (rgb>>16)&0xFF)
+				g = append(g, (rgb>>8)&0xFF)
+				b = append(b, rgb&0xFF)
+			}
+			if strings.EqualFold(line.Name, field) {
+				s = append(s, fmt.Sprintf(
+					"\033[38;2;%d;%d;%dm%s: \033[38;2;%d;%d;%dm%s\033[0m\n",
+					r[0], g[0], b[0], line.Name,
+					r[1], g[1], b[1], line.Value,
+				))
+				break
+			}
+		}
 	}
+
 	result := strings.Join(s, "")
 	return result
 }
